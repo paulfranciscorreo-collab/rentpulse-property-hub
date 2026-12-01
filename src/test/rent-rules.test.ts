@@ -79,3 +79,14 @@ describe("rent rules", () => {
     expect(activeLease([{ lease_status: "Expired" }])).toBeUndefined();
   });
 });
+
+describe("registered tenant lookup", () => {
+  it("offers only tenants who have their own account", async () => {
+    const { registeredTenants } = await import("@/lib/rent-rules");
+    const list = [
+      { tenant_id: "a", user_id: "u1" },
+      { tenant_id: "b", user_id: null },
+    ];
+    expect(registeredTenants(list).map((t) => t.tenant_id)).toEqual(["a"]);
+  });
+});

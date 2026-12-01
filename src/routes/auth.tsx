@@ -12,6 +12,7 @@ import { Logo } from "@/components/logo";
 import { Field } from "@/components/page-bits";
 import { supabase } from "@/integrations/supabase/client";
 import { portalQuery } from "@/lib/queries";
+import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/password-rules";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/demo-accounts";
 
 const TITLE = "Sign in or create an account — RentPulse";
@@ -88,8 +89,9 @@ function AuthPage() {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const password = String(form.get("password"));
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+    const problem = passwordProblem(password);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     setBusy("signup");
@@ -198,7 +200,7 @@ function AuthPage() {
                     name="password"
                     type="password"
                     autoComplete="new-password"
-                    minLength={8}
+                    minLength={MIN_PASSWORD_LENGTH}
                     required
                   />
                 </Field>

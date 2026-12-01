@@ -37,3 +37,6 @@ use the editor.
 - Money is formatted only through `peso()` and dates through `formatDay()` in `src/lib/format.ts`. Why: consistent ₱ and en-PH output.
 - Status colours come from `StatusBadge`; colours are tokens in `src/styles.css`. Why: one source for badge meaning.
 - Tenants may only insert payments as `Pending` on their own Active lease (RLS); the row is built by `tenantPaymentRow()` and only landlords change a payment's status. Why: landlords verify tenant-submitted payments.
+- Both portals render through `PortalShell` (`src/components/portal-shell.tsx`); layout routes only supply nav items and the user. Why: the owner wants identical navigation and Sign out placement for every role.
+- Sign-up password checks come only from `src/lib/password-rules.ts` (length minimum, no complexity). Why: the owner wants simple demo passwords.
+- "Add Tenant → registered tenant" inserts nothing; it hands off to `/landlord/leases?tenant=<id>`. Why: the fixed schema links a landlord to a tenant only through a lease.

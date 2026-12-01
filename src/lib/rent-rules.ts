@@ -78,3 +78,8 @@ export function tenantPaymentRow(input: {
 export function canMarkAsPaid(paymentStatus: string): boolean {
   return paymentStatus === "Pending";
 }
+
+/** Tenants who have their own login (a landlord-added walk-in has no user yet). */
+export function registeredTenants<T extends { user_id: string | null }>(tenants: readonly T[]): T[] {
+  return tenants.filter((t) => t.user_id !== null);
+}

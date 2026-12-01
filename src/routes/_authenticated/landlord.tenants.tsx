@@ -1,15 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, Field, PageHeader, Panel, RouteError, RouteNotFound } from "@/components/page-bits";
 import { supabase } from "@/integrations/supabase/client";
 import { tenantsQuery } from "@/lib/queries";
+import { registeredTenants } from "@/lib/rent-rules";
 
 export const Route = createFileRoute("/_authenticated/landlord/tenants")({
   loader: ({ context }) => context.queryClient.ensureQueryData(tenantsQuery),
@@ -82,6 +85,91 @@ function TenantsPage() {
 }
 
 function TenantForm({ onDone }: { onDone: () => void }) {
+  const { data: tenants } = useSuspenseQuery(tenantsQuery);
+  const registered = registeredTenants(tenants);
+  const [mode, setMode] = useState<string>(registered.length > 0 ? "registered" : "walkin");
+
+  return (
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>Add Tenant</DialogTitle>
+        <DialogDescription>
+          Pick a tenant who already has a RentPulse account, or enter a walk-in tenant by email.
+        </DialogDescription>
+      </DialogHeader>
+      <Tabs value={mode} onValueChange={setMode}>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="registered">Registered tenant</TabsTrigger>
+          <TabsTrigger value="walkin">Walk-in tenant</TabsTrigger>
+        </TabsList>
+        <TabsContent value="registered">
+          <RegisteredTenantPicker registered={registered} onDone={onDone} />
+        </TabsContent>
+        <TabsContent value="walkin">
+          <WalkInTenantForm onDone={onDone} />
+        </TabsContent>
+      </Tabs>
+    </DialogContent>
+  );
+}
+
+type TenantRow = Awaited<ReturnType<NonNullable<typeof tenantsQuery.queryFn>>>[number];
+
+function RegisteredTenantPicker({ registered, onDone }: { registered: TenantRow[]; onDone: () => void }) {
+  const navigate = useNavigate();
+  const [tenantId, setTenantId] = useState("");
+  const picked = registered.find((t) => t.tenant_id === tenantId);
+
+  return (
+    <div className="mt-4 grid gap-4">
+      <Field label="Registered tenant account" htmlFor="t-registered">
+        <Select value={tenantId} onValueChange={setTenantId} disabled={registered.length === 0}>
+          <SelectTrigger id="t-registered">
+            <SelectValue
+              placeholder={registered.length === 0 ? "No registered tenants yet" : "Choose a registered tenant"}
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {registered.map((t) => (
+              <SelectItem key={t.tenant_id} value={t.tenant_id}>
+                {t.first_name} {t.last_name} — {t.email}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      {picked ? (
+        <dl className="grid gap-1 rounded-lg border border-border bg-accent px-4 py-3 text-sm">
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Email</dt>
+            <dd className="min-w-0 truncate font-medium text-foreground">{picked.email}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Phone</dt>
+            <dd className="font-medium text-foreground">{picked.phone_number || "—"}</dd>
+          </div>
+        </dl>
+      ) : null}
+      <p className="text-sm text-muted-foreground">
+        Registered tenants are already in your directory, so the next step is assigning them a unit with a lease.
+      </p>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          disabled={!picked}
+          onClick={() => void navigate({ to: "/landlord/leases", search: { tenant: tenantId } })}
+        >
+          Continue to lease
+        </Button>
+      </DialogFooter>
+    </div>
+  );
+}
+
+function WalkInTenantForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: async (form: FormData) => {
@@ -112,40 +200,35 @@ function TenantForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <DialogContent>
-      <DialogHeader>
-        <DialogTitle>Add Tenant</DialogTitle>
-        <DialogDescription>
-          If the tenant later signs up with this email, their account links to this record.
-        </DialogDescription>
-      </DialogHeader>
-      <form onSubmit={submit} className="grid gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="First name" htmlFor="t-first">
-            <Input id="t-first" name="first_name" required maxLength={60} />
-          </Field>
-          <Field label="Last name" htmlFor="t-last">
-            <Input id="t-last" name="last_name" required maxLength={60} />
-          </Field>
-        </div>
-        <Field label="Email" htmlFor="t-email">
-          <Input id="t-email" name="email" type="email" required maxLength={200} />
+    <form onSubmit={submit} className="mt-4 grid gap-4">
+      <p className="text-sm text-muted-foreground">
+        If the tenant later signs up with this email, their account links to this record.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="First name" htmlFor="t-first">
+          <Input id="t-first" name="first_name" required maxLength={60} />
         </Field>
-        <Field label="Phone number" htmlFor="t-phone">
-          <Input id="t-phone" name="phone_number" type="tel" placeholder="+63 917 123 4567" required maxLength={30} />
+        <Field label="Last name" htmlFor="t-last">
+          <Input id="t-last" name="last_name" required maxLength={60} />
         </Field>
-        <Field label="Emergency contact" htmlFor="t-emergency">
-          <Input id="t-emergency" name="emergency_contact" placeholder="Name, relationship and phone" maxLength={200} />
-        </Field>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onDone}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Add tenant"}
-          </Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
+      </div>
+      <Field label="Email" htmlFor="t-email">
+        <Input id="t-email" name="email" type="email" required maxLength={200} />
+      </Field>
+      <Field label="Phone number" htmlFor="t-phone">
+        <Input id="t-phone" name="phone_number" type="tel" placeholder="+63 917 123 4567" required maxLength={30} />
+      </Field>
+      <Field label="Emergency contact" htmlFor="t-emergency">
+        <Input id="t-emergency" name="emergency_contact" placeholder="Name, relationship and phone" maxLength={200} />
+      </Field>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={save.isPending}>
+          {save.isPending ? "Saving…" : "Add tenant"}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

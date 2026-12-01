@@ -16,6 +16,9 @@ import { formatDay, fullName, peso, toDay } from "@/lib/format";
 import { leasableProperties } from "@/lib/rent-rules";
 
 export const Route = createFileRoute("/_authenticated/landlord/leases")({
+  // ?tenant=<id> opens Create Lease with that tenant chosen (from Add Tenant → registered tenant).
+  validateSearch: (s: Record<string, unknown>): { tenant?: string } =>
+    typeof s["tenant"] === "string" ? { tenant: s["tenant"] } : {},
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(leasesQuery),
@@ -29,7 +32,15 @@ export const Route = createFileRoute("/_authenticated/landlord/leases")({
 
 function LeasesPage() {
   const { data: leases } = useSuspenseQuery(leasesQuery);
-  const [open, setOpen] = useState(false);
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [manualOpen, setManualOpen] = useState(false);
+  const open = manualOpen || Boolean(search.tenant);
+
+  function setOpen(next: boolean) {
+    setManualOpen(next);
+    if (!next && search.tenant) void navigate({ to: ".", search: {}, replace: true });
+  }
 
   return (
     <>
@@ -76,19 +87,21 @@ function LeasesPage() {
       </Panel>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        {open ? <LeaseForm onDone={() => setOpen(false)} /> : null}
+        {open ? <LeaseForm initialTenantId={search.tenant ?? ""} onDone={() => setOpen(false)} /> : null}
       </Dialog>
     </>
   );
 }
 
-function LeaseForm({ onDone }: { onDone: () => void }) {
+function LeaseForm({ initialTenantId, onDone }: { initialTenantId: string; onDone: () => void }) {
   const queryClient = useQueryClient();
   const { data: properties } = useSuspenseQuery(propertiesQuery);
   const { data: tenants } = useSuspenseQuery(tenantsQuery);
   const vacant = leasableProperties(properties);
 
-  const [tenantId, setTenantId] = useState("");
+  const [tenantId, setTenantId] = useState(() =>
+    tenants.some((t) => t.tenant_id === initialTenantId) ? initialTenantId : "",
+  );
   const [propertyId, setPropertyId] = useState("");
   const [status, setStatus] = useState("Active");
   const [rent, setRent] = useState("");

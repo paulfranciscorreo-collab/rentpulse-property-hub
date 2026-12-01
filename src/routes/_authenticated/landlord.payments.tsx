@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Check, Plus } from "lucide-react";
+import { Check, Info, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,13 +52,22 @@ function PaymentsPage() {
       <PageHeader title="Payments" description="The full ledger of rent payments across your leases.">
         <Button onClick={() => setOpen(true)}>
           <Plus aria-hidden="true" />
-          Record Payment
+          Log Manual / Cash Payment
         </Button>
       </PageHeader>
 
+      <p className="mb-4 flex items-start gap-2 rounded-lg border border-border bg-accent px-4 py-3 text-sm text-muted-foreground">
+        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>
+          Payments your tenants submit from their portal appear here automatically as Pending. Use{" "}
+          <span className="font-medium text-foreground">Log Manual / Cash Payment</span> only for cash or other
+          payments you received directly.
+        </span>
+      </p>
+
       <Panel>
         {payments.length === 0 ? (
-          <EmptyState title="No payments recorded" hint="Record a payment against one of your leases." />
+          <EmptyState title="No payments recorded" hint="Tenant-submitted payments appear here automatically. You can also log a manual or cash payment." />
         ) : (
           <Table>
             <TableHeader>
@@ -159,8 +168,10 @@ function PaymentForm({ onDone }: { onDone: () => void }) {
   return (
     <DialogContent>
       <DialogHeader>
-        <DialogTitle>Record Payment</DialogTitle>
-        <DialogDescription>Log a rent payment against a lease.</DialogDescription>
+        <DialogTitle>Log Manual / Cash Payment</DialogTitle>
+        <DialogDescription>
+          Log a payment you received directly. Tenant-submitted payments are added automatically.
+        </DialogDescription>
       </DialogHeader>
       <form onSubmit={submit} className="grid gap-4">
         <Field label="Lease" htmlFor="pay-lease">
