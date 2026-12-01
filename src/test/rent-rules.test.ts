@@ -5,6 +5,9 @@ import {
   overdueBalance,
   propertyStatusAfterLease,
   upcomingExpirations,
+  activeLease,
+  canMarkAsPaid,
+  tenantPaymentRow,
 } from "@/lib/rent-rules";
 import { peso } from "@/lib/format";
 
@@ -51,5 +54,28 @@ describe("rent rules", () => {
 
   it("formats amounts in Philippine Peso", () => {
     expect(peso(65000)).toBe("₱65,000.00");
+  });
+
+  it("saves a tenant-submitted payment as Pending for landlord verification", () => {
+    const row = tenantPaymentRow({
+      leaseId: "lease-1",
+      amount: 18000,
+      method: "GCash",
+      reference: " GC-123 ",
+      today: new Date(2026, 11, 1),
+    });
+    expect(row.payment_status).toBe("Pending");
+    expect(row).toMatchObject({ payment_date: "2026-12-01", amount_paid: 18000, reference_number: "GC-123" });
+  });
+
+  it("lets the landlord mark only Pending payments as Paid", () => {
+    expect(canMarkAsPaid("Pending")).toBe(true);
+    expect(canMarkAsPaid("Paid")).toBe(false);
+    expect(canMarkAsPaid("Overdue")).toBe(false);
+  });
+
+  it("treats only an Active lease as the tenant's current lease", () => {
+    expect(activeLease([{ lease_status: "Expired" }, { lease_status: "Active" }])).toEqual({ lease_status: "Active" });
+    expect(activeLease([{ lease_status: "Expired" }])).toBeUndefined();
   });
 });

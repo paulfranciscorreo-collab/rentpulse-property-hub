@@ -8,6 +8,13 @@
       "when": 1796110253133,
       "tag": "0000_create_rentpulse_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796112293812,
+      "tag": "0001_tenant_portal_access",
+      "breakpoints": true
     }
   ]
 }

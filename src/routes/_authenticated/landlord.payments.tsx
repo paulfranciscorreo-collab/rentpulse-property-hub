@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { supabase } from "@/integrations/supabase/client";
 import { leasesQuery, paymentsQuery } from "@/lib/queries";
 import { formatDay, fullName, peso, toDay } from "@/lib/format";
-import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/rent-rules";
+import { PAYMENT_METHODS, PAYMENT_STATUSES, canMarkAsPaid } from "@/lib/rent-rules";
 
 export const Route = createFileRoute("/_authenticated/landlord/payments")({
   loader: ({ context }) =>
@@ -29,6 +29,23 @@ export const Route = createFileRoute("/_authenticated/landlord/payments")({
 function PaymentsPage() {
   const { data: payments } = useSuspenseQuery(paymentsQuery);
   const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+
+  const markPaid = useMutation({
+    mutationFn: async (paymentId: string) => {
+      const { error } = await supabase
+        .from("payments")
+        .update({ payment_status: "Paid" })
+        .eq("payment_id", paymentId)
+        .eq("payment_status", "Pending");
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: async () => {
+      toast.success("Payment marked as paid");
+      await queryClient.invalidateQueries({ queryKey: ["data"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
 
   return (
     <>
@@ -53,6 +70,7 @@ function PaymentsPage() {
                 <TableHead>Method</TableHead>
                 <TableHead>Reference Number</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -70,6 +88,19 @@ function PaymentsPage() {
                   </TableCell>
                   <TableCell>
                     <StatusBadge status={p.payment_status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {canMarkAsPaid(p.payment_status) ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={markPaid.isPending && markPaid.variables === p.payment_id}
+                        onClick={() => markPaid.mutate(p.payment_id)}
+                      >
+                        <Check aria-hidden="true" />
+                        Mark as Paid
+                      </Button>
+                    ) : null}
                   </TableCell>
                 </TableRow>
               ))}

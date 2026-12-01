@@ -72,3 +72,18 @@ export const paymentsQuery = queryOptions({
     return data;
   },
 });
+
+/** The signed-in tenant's leases, with the property and its landlord's contact details. */
+export const myLeasesQuery = queryOptions({
+  queryKey: ["data", "my-leases"],
+  queryFn: async () => {
+    const { data, error } = await supabase
+      .from("leases")
+      .select(
+        "*, properties(property_name, address, property_type, landlords(first_name, last_name, phone_number))",
+      )
+      .order("end_date", { ascending: false });
+    if (error) throw new Error(error.message);
+    return data;
+  },
+});

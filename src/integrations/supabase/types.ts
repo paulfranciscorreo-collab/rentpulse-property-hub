@@ -213,6 +213,7 @@ export type Database = {
       current_tenant_id: { Args: never; Returns: string }
       landlord_lease_ids: { Args: never; Returns: string[] }
       landlord_property_ids: { Args: never; Returns: string[] }
+      tenant_landlord_ids: { Args: never; Returns: string[] }
       tenant_lease_ids: { Args: never; Returns: string[] }
       tenant_property_ids: { Args: never; Returns: string[] }
     }

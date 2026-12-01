@@ -36,3 +36,4 @@ use the editor.
 - Lease vacancy rules and signup record creation live in database triggers; `src/lib/rent-rules.ts` mirrors them for the UI and holds dashboard maths, tested in `src/test/rent-rules.test.ts`. Why: rules must hold whatever client writes.
 - Money is formatted only through `peso()` and dates through `formatDay()` in `src/lib/format.ts`. Why: consistent ₱ and en-PH output.
 - Status colours come from `StatusBadge`; colours are tokens in `src/styles.css`. Why: one source for badge meaning.
+- Tenants may only insert payments as `Pending` on their own Active lease (RLS); the row is built by `tenantPaymentRow()` and only landlords change a payment's status. Why: landlords verify tenant-submitted payments.

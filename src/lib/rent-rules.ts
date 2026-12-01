@@ -48,3 +48,33 @@ export function daysUntil(day: string, today: Date): number {
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.round((parseDay(day).getTime() - start.getTime()) / 86_400_000);
 }
+
+type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** The lease a tenant is currently on: the Active one, if any. */
+export function activeLease<T extends { lease_status: string }>(leases: T[]): T | undefined {
+  return leases.find((l) => l.lease_status === "Active");
+}
+
+/** A payment a tenant submits is always saved as Pending until the landlord verifies it. */
+export function tenantPaymentRow(input: {
+  leaseId: string;
+  amount: number;
+  method: PaymentMethod;
+  reference: string;
+  today: Date;
+}) {
+  return {
+    lease_id: input.leaseId,
+    payment_date: toDay(input.today),
+    amount_paid: input.amount,
+    payment_method: input.method,
+    payment_status: "Pending" as const,
+    reference_number: input.reference.trim(),
+  };
+}
+
+/** Only Pending payments can be marked as Paid by the landlord. */
+export function canMarkAsPaid(paymentStatus: string): boolean {
+  return paymentStatus === "Pending";
+}
