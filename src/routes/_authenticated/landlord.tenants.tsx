@@ -1,0 +1,151 @@
+import { useState, type FormEvent } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EmptyState, Field, PageHeader, Panel, RouteError, RouteNotFound } from "@/components/page-bits";
+import { supabase } from "@/integrations/supabase/client";
+import { tenantsQuery } from "@/lib/queries";
+
+export const Route = createFileRoute("/_authenticated/landlord/tenants")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(tenantsQuery),
+  component: TenantsPage,
+  errorComponent: RouteError,
+  notFoundComponent: RouteNotFound,
+});
+
+function TenantsPage() {
+  const { data: tenants } = useSuspenseQuery(tenantsQuery);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <PageHeader title="Tenants" description="Contact details and the unit each tenant is assigned to.">
+        <Button onClick={() => setOpen(true)}>
+          <Plus aria-hidden="true" />
+          Add Tenant
+        </Button>
+      </PageHeader>
+
+      <Panel>
+        {tenants.length === 0 ? (
+          <EmptyState title="No tenants yet" hint="Add a tenant, then create a lease to assign a unit." />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Phone Number</TableHead>
+                <TableHead>Emergency Contact</TableHead>
+                <TableHead>Assigned Unit</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {tenants.map((t) => {
+                const units = t.leases
+                  .filter((l) => l.lease_status === "Active")
+                  .map((l) => l.properties?.property_name)
+                  .filter(Boolean);
+                return (
+                  <TableRow key={t.tenant_id}>
+                    <TableCell className="font-medium whitespace-nowrap text-foreground">
+                      {t.first_name} {t.last_name}
+                    </TableCell>
+                    <TableCell>{t.email}</TableCell>
+                    <TableCell className="whitespace-nowrap">{t.phone_number || "—"}</TableCell>
+                    <TableCell className="min-w-48 text-muted-foreground">{t.emergency_contact || "—"}</TableCell>
+                    <TableCell>
+                      {units.length > 0 ? (
+                        <span className="font-medium text-foreground">{units.join(", ")}</span>
+                      ) : (
+                        <span className="text-muted-foreground">Unassigned</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </Panel>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        {open ? <TenantForm onDone={() => setOpen(false)} /> : null}
+      </Dialog>
+    </>
+  );
+}
+
+function TenantForm({ onDone }: { onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    mutationFn: async (form: FormData) => {
+      const { error } = await supabase.from("tenants").insert({
+        first_name: String(form.get("first_name")).trim(),
+        last_name: String(form.get("last_name")).trim(),
+        email: String(form.get("email")).trim().toLowerCase(),
+        phone_number: String(form.get("phone_number")).trim(),
+        emergency_contact: String(form.get("emergency_contact")).trim(),
+      });
+      if (error) {
+        throw new Error(
+          error.code === "23505" ? "A tenant with this email already exists." : error.message,
+        );
+      }
+    },
+    onSuccess: async () => {
+      toast.success("Tenant added");
+      await queryClient.invalidateQueries({ queryKey: ["data"] });
+      onDone();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    save.mutate(new FormData(e.currentTarget));
+  }
+
+  return (
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>Add Tenant</DialogTitle>
+        <DialogDescription>
+          If the tenant later signs up with this email, their account links to this record.
+        </DialogDescription>
+      </DialogHeader>
+      <form onSubmit={submit} className="grid gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="First name" htmlFor="t-first">
+            <Input id="t-first" name="first_name" required maxLength={60} />
+          </Field>
+          <Field label="Last name" htmlFor="t-last">
+            <Input id="t-last" name="last_name" required maxLength={60} />
+          </Field>
+        </div>
+        <Field label="Email" htmlFor="t-email">
+          <Input id="t-email" name="email" type="email" required maxLength={200} />
+        </Field>
+        <Field label="Phone number" htmlFor="t-phone">
+          <Input id="t-phone" name="phone_number" type="tel" placeholder="+63 917 123 4567" required maxLength={30} />
+        </Field>
+        <Field label="Emergency contact" htmlFor="t-emergency">
+          <Input id="t-emergency" name="emergency_contact" placeholder="Name, relationship and phone" maxLength={200} />
+        </Field>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending ? "Saving…" : "Add tenant"}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
+}

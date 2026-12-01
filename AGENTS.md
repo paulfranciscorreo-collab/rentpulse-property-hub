@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Portal role is derived from which table holds the signed-in user's row (`landlords` or `tenants`); the schema is fixed at five tables, so there is no roles table. Why: the owner asked for exactly these tables.
+- App data is read and written from the browser Supabase client under RLS, with query options in `src/lib/queries.ts`; all data keys start with `["data", …]` so one invalidation refreshes every list. Why: protected pages render client-side only.
+- Lease vacancy rules and signup record creation live in database triggers; `src/lib/rent-rules.ts` mirrors them for the UI and holds dashboard maths, tested in `src/test/rent-rules.test.ts`. Why: rules must hold whatever client writes.
+- Money is formatted only through `peso()` and dates through `formatDay()` in `src/lib/format.ts`. Why: consistent ₱ and en-PH output.
+- Status colours come from `StatusBadge`; colours are tokens in `src/styles.css`. Why: one source for badge meaning.

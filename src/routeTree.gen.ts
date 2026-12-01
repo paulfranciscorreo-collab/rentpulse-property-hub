@@ -10,33 +10,145 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AuthenticatedLandlordRouteImport } from './routes/_authenticated/landlord'
+import { Route as AuthenticatedTenantRouteImport } from './routes/_authenticated/tenant'
+import { Route as AuthenticatedLandlordIndexRouteImport } from './routes/_authenticated/landlord.index'
+import { Route as AuthenticatedLandlordLeasesRouteImport } from './routes/_authenticated/landlord.leases'
+import { Route as AuthenticatedLandlordPaymentsRouteImport } from './routes/_authenticated/landlord.payments'
+import { Route as AuthenticatedLandlordPropertiesRouteImport } from './routes/_authenticated/landlord.properties'
+import { Route as AuthenticatedLandlordTenantsRouteImport } from './routes/_authenticated/landlord.tenants'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedLandlordRoute = AuthenticatedLandlordRouteImport.update({
+  id: '/landlord',
+  path: '/landlord',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTenantRoute = AuthenticatedTenantRouteImport.update({
+  id: '/tenant',
+  path: '/tenant',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLandlordIndexRoute =
+  AuthenticatedLandlordIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedLandlordRoute,
+  } as any)
+const AuthenticatedLandlordLeasesRoute =
+  AuthenticatedLandlordLeasesRouteImport.update({
+    id: '/leases',
+    path: '/leases',
+    getParentRoute: () => AuthenticatedLandlordRoute,
+  } as any)
+const AuthenticatedLandlordPaymentsRoute =
+  AuthenticatedLandlordPaymentsRouteImport.update({
+    id: '/payments',
+    path: '/payments',
+    getParentRoute: () => AuthenticatedLandlordRoute,
+  } as any)
+const AuthenticatedLandlordPropertiesRoute =
+  AuthenticatedLandlordPropertiesRouteImport.update({
+    id: '/properties',
+    path: '/properties',
+    getParentRoute: () => AuthenticatedLandlordRoute,
+  } as any)
+const AuthenticatedLandlordTenantsRoute =
+  AuthenticatedLandlordTenantsRouteImport.update({
+    id: '/tenants',
+    path: '/tenants',
+    getParentRoute: () => AuthenticatedLandlordRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/landlord': typeof AuthenticatedLandlordRouteWithChildren
+  '/tenant': typeof AuthenticatedTenantRoute
+  '/landlord/leases': typeof AuthenticatedLandlordLeasesRoute
+  '/landlord/payments': typeof AuthenticatedLandlordPaymentsRoute
+  '/landlord/properties': typeof AuthenticatedLandlordPropertiesRoute
+  '/landlord/tenants': typeof AuthenticatedLandlordTenantsRoute
+  '/landlord/': typeof AuthenticatedLandlordIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/tenant': typeof AuthenticatedTenantRoute
+  '/landlord/leases': typeof AuthenticatedLandlordLeasesRoute
+  '/landlord/payments': typeof AuthenticatedLandlordPaymentsRoute
+  '/landlord/properties': typeof AuthenticatedLandlordPropertiesRoute
+  '/landlord/tenants': typeof AuthenticatedLandlordTenantsRoute
+  '/landlord': typeof AuthenticatedLandlordIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/_authenticated/landlord': typeof AuthenticatedLandlordRouteWithChildren
+  '/_authenticated/tenant': typeof AuthenticatedTenantRoute
+  '/_authenticated/landlord/leases': typeof AuthenticatedLandlordLeasesRoute
+  '/_authenticated/landlord/payments': typeof AuthenticatedLandlordPaymentsRoute
+  '/_authenticated/landlord/properties': typeof AuthenticatedLandlordPropertiesRoute
+  '/_authenticated/landlord/tenants': typeof AuthenticatedLandlordTenantsRoute
+  '/_authenticated/landlord/': typeof AuthenticatedLandlordIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/landlord'
+    | '/tenant'
+    | '/landlord/leases'
+    | '/landlord/payments'
+    | '/landlord/properties'
+    | '/landlord/tenants'
+    | '/landlord/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/auth'
+    | '/tenant'
+    | '/landlord/leases'
+    | '/landlord/payments'
+    | '/landlord/properties'
+    | '/landlord/tenants'
+    | '/landlord'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/auth'
+    | '/_authenticated/landlord'
+    | '/_authenticated/tenant'
+    | '/_authenticated/landlord/leases'
+    | '/_authenticated/landlord/payments'
+    | '/_authenticated/landlord/properties'
+    | '/_authenticated/landlord/tenants'
+    | '/_authenticated/landlord/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +160,110 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/landlord': {
+      id: '/_authenticated/landlord'
+      path: '/landlord'
+      fullPath: '/landlord'
+      preLoaderRoute: typeof AuthenticatedLandlordRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tenant': {
+      id: '/_authenticated/tenant'
+      path: '/tenant'
+      fullPath: '/tenant'
+      preLoaderRoute: typeof AuthenticatedTenantRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/landlord/': {
+      id: '/_authenticated/landlord/'
+      path: '/'
+      fullPath: '/landlord/'
+      preLoaderRoute: typeof AuthenticatedLandlordIndexRouteImport
+      parentRoute: typeof AuthenticatedLandlordRoute
+    }
+    '/_authenticated/landlord/leases': {
+      id: '/_authenticated/landlord/leases'
+      path: '/leases'
+      fullPath: '/landlord/leases'
+      preLoaderRoute: typeof AuthenticatedLandlordLeasesRouteImport
+      parentRoute: typeof AuthenticatedLandlordRoute
+    }
+    '/_authenticated/landlord/payments': {
+      id: '/_authenticated/landlord/payments'
+      path: '/payments'
+      fullPath: '/landlord/payments'
+      preLoaderRoute: typeof AuthenticatedLandlordPaymentsRouteImport
+      parentRoute: typeof AuthenticatedLandlordRoute
+    }
+    '/_authenticated/landlord/properties': {
+      id: '/_authenticated/landlord/properties'
+      path: '/properties'
+      fullPath: '/landlord/properties'
+      preLoaderRoute: typeof AuthenticatedLandlordPropertiesRouteImport
+      parentRoute: typeof AuthenticatedLandlordRoute
+    }
+    '/_authenticated/landlord/tenants': {
+      id: '/_authenticated/landlord/tenants'
+      path: '/tenants'
+      fullPath: '/landlord/tenants'
+      preLoaderRoute: typeof AuthenticatedLandlordTenantsRouteImport
+      parentRoute: typeof AuthenticatedLandlordRoute
+    }
   }
 }
 
+interface AuthenticatedLandlordRouteChildren {
+  AuthenticatedLandlordLeasesRoute: typeof AuthenticatedLandlordLeasesRoute
+  AuthenticatedLandlordPaymentsRoute: typeof AuthenticatedLandlordPaymentsRoute
+  AuthenticatedLandlordPropertiesRoute: typeof AuthenticatedLandlordPropertiesRoute
+  AuthenticatedLandlordTenantsRoute: typeof AuthenticatedLandlordTenantsRoute
+  AuthenticatedLandlordIndexRoute: typeof AuthenticatedLandlordIndexRoute
+}
+
+const AuthenticatedLandlordRouteChildren: AuthenticatedLandlordRouteChildren = {
+  AuthenticatedLandlordLeasesRoute: AuthenticatedLandlordLeasesRoute,
+  AuthenticatedLandlordPaymentsRoute: AuthenticatedLandlordPaymentsRoute,
+  AuthenticatedLandlordPropertiesRoute: AuthenticatedLandlordPropertiesRoute,
+  AuthenticatedLandlordTenantsRoute: AuthenticatedLandlordTenantsRoute,
+  AuthenticatedLandlordIndexRoute: AuthenticatedLandlordIndexRoute,
+}
+
+const AuthenticatedLandlordRouteWithChildren =
+  AuthenticatedLandlordRoute._addFileChildren(
+    AuthenticatedLandlordRouteChildren,
+  )
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedLandlordRoute: typeof AuthenticatedLandlordRouteWithChildren
+  AuthenticatedTenantRoute: typeof AuthenticatedTenantRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedLandlordRoute: AuthenticatedLandlordRouteWithChildren,
+  AuthenticatedTenantRoute: AuthenticatedTenantRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
