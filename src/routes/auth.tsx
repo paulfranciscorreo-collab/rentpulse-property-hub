@@ -111,9 +111,11 @@ function AuthPage() {
       });
       if (error) {
         toast.error(
-          /already|registered|Database error/i.test(error.message)
-            ? "An account with this email already exists. Try signing in instead."
-            : error.message,
+          error.code === "weak_password"
+            ? "This password appears in lists of leaked passwords. Please choose a different one."
+            : /already|registered|Database error/i.test(error.message)
+              ? "An account with this email already exists. Try signing in instead."
+              : error.message,
         );
         return;
       }

@@ -88,6 +88,8 @@ function TenantForm({ onDone }: { onDone: () => void }) {
   const { data: tenants } = useSuspenseQuery(tenantsQuery);
   const registered = registeredTenants(tenants);
   const [mode, setMode] = useState<string>(registered.length > 0 ? "registered" : "walkin");
+  // Kept here so the choice survives switching between the two tabs.
+  const [tenantId, setTenantId] = useState("");
 
   return (
     <DialogContent>
@@ -103,7 +105,7 @@ function TenantForm({ onDone }: { onDone: () => void }) {
           <TabsTrigger value="walkin">Walk-in tenant</TabsTrigger>
         </TabsList>
         <TabsContent value="registered">
-          <RegisteredTenantPicker registered={registered} onDone={onDone} />
+          <RegisteredTenantPicker registered={registered} tenantId={tenantId} onPick={setTenantId} onDone={onDone} />
         </TabsContent>
         <TabsContent value="walkin">
           <WalkInTenantForm onDone={onDone} />
@@ -115,15 +117,24 @@ function TenantForm({ onDone }: { onDone: () => void }) {
 
 type TenantRow = Awaited<ReturnType<NonNullable<typeof tenantsQuery.queryFn>>>[number];
 
-function RegisteredTenantPicker({ registered, onDone }: { registered: TenantRow[]; onDone: () => void }) {
+function RegisteredTenantPicker({
+  registered,
+  tenantId,
+  onPick,
+  onDone,
+}: {
+  registered: TenantRow[];
+  tenantId: string;
+  onPick: (id: string) => void;
+  onDone: () => void;
+}) {
   const navigate = useNavigate();
-  const [tenantId, setTenantId] = useState("");
   const picked = registered.find((t) => t.tenant_id === tenantId);
 
   return (
     <div className="mt-4 grid gap-4">
       <Field label="Registered tenant account" htmlFor="t-registered">
-        <Select value={tenantId} onValueChange={setTenantId} disabled={registered.length === 0}>
+        <Select value={tenantId} onValueChange={onPick} disabled={registered.length === 0}>
           <SelectTrigger id="t-registered">
             <SelectValue
               placeholder={registered.length === 0 ? "No registered tenants yet" : "Choose a registered tenant"}
