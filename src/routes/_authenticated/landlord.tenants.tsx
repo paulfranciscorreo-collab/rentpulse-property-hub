@@ -1,29 +1,70 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, Field, PageHeader, Panel, RouteError, RouteNotFound } from "@/components/page-bits";
 import { supabase } from "@/integrations/supabase/client";
 import { tenantsQuery } from "@/lib/queries";
-import { registeredTenants } from "@/lib/rent-rules";
+import { canDeleteTenant, registeredTenants } from "@/lib/rent-rules";
 
 export const Route = createFileRoute("/_authenticated/landlord/tenants")({
   loader: ({ context }) => context.queryClient.ensureQueryData(tenantsQuery),
+  head: () => ({
+    meta: [
+      { title: "Tenants | RentPulse" },
+      { name: "description", content: "Manage tenant contact records and unit assignments." },
+      { property: "og:title", content: "Tenants | RentPulse" },
+      { property: "og:description", content: "Manage tenant contact records and unit assignments." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: TenantsPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
 });
 
 function TenantsPage() {
+  const queryClient = useQueryClient();
   const { data: tenants } = useSuspenseQuery(tenantsQuery);
   const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState<TenantRow | null>(null);
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await supabase
+        .from("tenants")
+        .delete()
+        .eq("tenant_id", id)
+        .select("tenant_id")
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!data) throw new Error("The tenant was not deleted. Only walk-in tenants without lease history can be deleted.");
+    },
+    onSuccess: async () => {
+      toast.success("Tenant deleted");
+      setDeleting(null);
+      await queryClient.invalidateQueries({ queryKey: ["data"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
 
   return (
     <>
@@ -46,6 +87,9 @@ function TenantsPage() {
                 <TableHead>Phone Number</TableHead>
                 <TableHead>Emergency Contact</TableHead>
                 <TableHead>Assigned Unit</TableHead>
+                <TableHead className="w-16">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -54,11 +98,16 @@ function TenantsPage() {
                   .filter((l) => l.lease_status === "Active")
                   .map((l) => l.properties?.property_name)
                   .filter(Boolean);
+                const name = `${t.first_name} ${t.last_name}`;
+                const deletable = canDeleteTenant(t);
+                const reason = t.user_id
+                  ? "Registered tenant accounts cannot be deleted"
+                  : t.leases.length > 0
+                    ? "Tenants with lease history cannot be deleted"
+                    : `Delete ${name}`;
                 return (
                   <TableRow key={t.tenant_id}>
-                    <TableCell className="font-medium whitespace-nowrap text-foreground">
-                      {t.first_name} {t.last_name}
-                    </TableCell>
+                    <TableCell className="font-medium whitespace-nowrap text-foreground">{name}</TableCell>
                     <TableCell>{t.email}</TableCell>
                     <TableCell className="whitespace-nowrap">{t.phone_number || "—"}</TableCell>
                     <TableCell className="min-w-48 text-muted-foreground">{t.emergency_contact || "—"}</TableCell>
@@ -68,6 +117,19 @@ function TenantsPage() {
                       ) : (
                         <span className="text-muted-foreground">Unassigned</span>
                       )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive hover:text-destructive"
+                        aria-label={`Delete ${name}`}
+                        title={reason}
+                        disabled={!deletable}
+                        onClick={() => setDeleting(t)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
                     </TableCell>
                   </TableRow>
                 );
@@ -80,6 +142,32 @@ function TenantsPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         {open ? <TenantForm onDone={() => setOpen(false)} /> : null}
       </Dialog>
+
+      <AlertDialog open={deleting !== null} onOpenChange={(next) => !next && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {deleting?.first_name} {deleting?.last_name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes this walk-in tenant’s contact record. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={remove.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleting) remove.mutate(deleting.tenant_id);
+              }}
+            >
+              {remove.isPending ? "Deleting…" : "Delete tenant"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

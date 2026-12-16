@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,9 @@ import { StatusBadge } from "@/components/status-badge";
 import { supabase } from "@/integrations/supabase/client";
 import { leasesQuery, propertiesQuery, tenantsQuery } from "@/lib/queries";
 import { formatDay, fullName, peso, toDay } from "@/lib/format";
-import { leasableProperties } from "@/lib/rent-rules";
+import { LEASE_STATUSES, leasableProperties } from "@/lib/rent-rules";
+
+type LeaseRow = Awaited<ReturnType<NonNullable<typeof leasesQuery.queryFn>>>[number];
 
 export const Route = createFileRoute("/_authenticated/landlord/leases")({
   // ?tenant=<id> opens Create Lease with that tenant chosen (from Add Tenant → registered tenant).
@@ -25,6 +27,16 @@ export const Route = createFileRoute("/_authenticated/landlord/leases")({
       context.queryClient.ensureQueryData(propertiesQuery),
       context.queryClient.ensureQueryData(tenantsQuery),
     ]),
+  head: () => ({
+    meta: [
+      { title: "Leases | RentPulse" },
+      { name: "description", content: "Create leases and keep tenant lease statuses up to date." },
+      { property: "og:title", content: "Leases | RentPulse" },
+      { property: "og:description", content: "Create leases and keep tenant lease statuses up to date." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: LeasesPage,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
@@ -35,6 +47,7 @@ function LeasesPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [manualOpen, setManualOpen] = useState(false);
+  const [updating, setUpdating] = useState<LeaseRow | null>(null);
   const open = manualOpen || Boolean(search.tenant);
 
   function setOpen(next: boolean) {
@@ -65,6 +78,9 @@ function LeasesPage() {
                 <TableHead className="text-right">Rent Amount</TableHead>
                 <TableHead className="text-right">Security Deposit</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="w-16">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -79,6 +95,16 @@ function LeasesPage() {
                   <TableCell>
                     <StatusBadge status={l.lease_status} />
                   </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Update status for ${fullName(l.tenants)}`}
+                      onClick={() => setUpdating(l)}
+                    >
+                      <Pencil aria-hidden="true" />
+                    </Button>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -89,7 +115,78 @@ function LeasesPage() {
       <Dialog open={open} onOpenChange={setOpen}>
         {open ? <LeaseForm initialTenantId={search.tenant ?? ""} onDone={() => setOpen(false)} /> : null}
       </Dialog>
+
+      <Dialog open={updating !== null} onOpenChange={(next) => !next && setUpdating(null)}>
+        {updating ? (
+          <LeaseStatusForm key={updating.lease_id} lease={updating} onDone={() => setUpdating(null)} />
+        ) : null}
+      </Dialog>
     </>
+  );
+}
+
+function LeaseStatusForm({ lease, onDone }: { lease: LeaseRow; onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState(lease.lease_status);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from("leases")
+        .update({ lease_status: status })
+        .eq("lease_id", lease.lease_id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: async () => {
+      toast.success("Lease status updated");
+      await queryClient.invalidateQueries({ queryKey: ["data"] });
+      onDone();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    save.mutate();
+  }
+
+  return (
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>Update Lease Status</DialogTitle>
+        <DialogDescription>
+          {fullName(lease.tenants)} · {lease.properties?.property_name}
+        </DialogDescription>
+      </DialogHeader>
+      <form onSubmit={submit} className="grid gap-4">
+        <p className="text-sm text-muted-foreground">
+          Activating a lease marks its property Occupied. Changing an active lease to another status marks the
+          property Vacant when no other active lease remains.
+        </p>
+        <Field label="Lease status" htmlFor="lease-status-update">
+          <Select value={status} onValueChange={setStatus}>
+            <SelectTrigger id="lease-status-update">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LEASE_STATUSES.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={save.isPending || status === lease.lease_status}>
+            {save.isPending ? "Saving…" : "Save status"}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
   );
 }
 

@@ -7,6 +7,7 @@ import {
   upcomingExpirations,
   activeLease,
   canMarkAsPaid,
+  canDeleteTenant,
   tenantPaymentRow,
 } from "@/lib/rent-rules";
 import { peso } from "@/lib/format";
@@ -88,5 +89,19 @@ describe("registered tenant lookup", () => {
       { tenant_id: "b", user_id: null },
     ];
     expect(registeredTenants(list).map((t) => t.tenant_id)).toEqual(["a"]);
+  });
+});
+
+describe("tenant deletion", () => {
+  it("allows a walk-in tenant with no lease history to be deleted", () => {
+    expect(canDeleteTenant({ user_id: null, leases: [] })).toBe(true);
+  });
+
+  it("protects a registered tenant account from deletion", () => {
+    expect(canDeleteTenant({ user_id: "user-1", leases: [] })).toBe(false);
+  });
+
+  it("protects a tenant with lease history from deletion", () => {
+    expect(canDeleteTenant({ user_id: null, leases: [{ lease_id: "lease-1" }] })).toBe(false);
   });
 });

@@ -83,3 +83,8 @@ export function canMarkAsPaid(paymentStatus: string): boolean {
 export function registeredTenants<T extends { user_id: string | null }>(tenants: readonly T[]): T[] {
   return tenants.filter((t) => t.user_id !== null);
 }
+
+/** Only walk-in tenants without lease history can be deleted from the directory. */
+export function canDeleteTenant(tenant: { user_id: string | null; leases: readonly unknown[] }): boolean {
+  return tenant.user_id === null && tenant.leases.length === 0;
+}

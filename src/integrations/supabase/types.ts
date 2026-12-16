@@ -24,6 +24,7 @@ export type Database = {
           phone_number: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -55,6 +56,7 @@ export type Database = {
           start_date: string
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           end_date: string
           lease_id?: string
@@ -102,6 +104,7 @@ export type Database = {
           payment_status: string
           reference_number: string
         }
+        ComputedFields: never
         Insert: {
           amount_paid: number
           lease_id: string
@@ -141,6 +144,7 @@ export type Database = {
           property_type: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           address: string
           image_url?: string | null
@@ -182,6 +186,7 @@ export type Database = {
           tenant_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -209,13 +214,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      current_landlord_id: { Args: never; Returns: string }
-      current_tenant_id: { Args: never; Returns: string }
-      landlord_lease_ids: { Args: never; Returns: string[] }
-      landlord_property_ids: { Args: never; Returns: string[] }
-      tenant_landlord_ids: { Args: never; Returns: string[] }
-      tenant_lease_ids: { Args: never; Returns: string[] }
-      tenant_property_ids: { Args: never; Returns: string[] }
+      current_landlord_id: { Args: Record<PropertyKey, never>; Returns: string }
+      current_tenant_id: { Args: Record<PropertyKey, never>; Returns: string }
+      landlord_lease_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      landlord_property_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      tenant_landlord_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      tenant_lease_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      tenant_property_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
     }
     Enums: {
       [_ in never]: never

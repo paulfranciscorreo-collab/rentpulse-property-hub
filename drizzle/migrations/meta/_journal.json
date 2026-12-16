@@ -15,6 +15,13 @@
       "when": 1796112293812,
       "tag": "0001_tenant_portal_access",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797407175836,
+      "tag": "0002_tenant_delete_and_lease_status_updates",
+      "breakpoints": true
     }
   ]
 }
